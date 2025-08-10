@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Counter — Single Page</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#7c3aed; --muted:#9aa4b2; --glass: rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial; background:linear-gradient(180deg,#061124 0%, #071427 60%); color:#e6eef6; display:flex; align-items:center; justify-content:center; padding:28px;
+    }
+    .card{width:100%; max-width:520px; background:linear-gradient(180deg,var(--card), rgba(11,18,32,0.8)); border-radius:14px; box-shadow:0 10px 30px rgba(2,6,23,0.6); padding:28px;}
+    header{display:flex; gap:12px; align-items:center}
+    .logo{width:52px; height:52px; border-radius:10px; background:linear-gradient(135deg,var(--accent),#4f46e5); display:grid; place-items:center; font-weight:700}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:6px 0 18px;color:var(--muted);font-size:13px}
+
+    .counter{display:flex; align-items:center; justify-content:center; gap:18px; margin:18px 0 12px}
+    .value{font-size:64px; font-weight:700; min-width:160px; text-align:center; background:var(--glass); padding:18px 14px; border-radius:10px}
+
+    .controls{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+    button{background:transparent; color:inherit; border:1px solid rgba(255,255,255,0.06); padding:10px 14px; border-radius:10px; font-weight:600; cursor:pointer}
+    .primary{background:linear-gradient(90deg,var(--accent),#4f46e5); border:0; box-shadow:0 6px 18px rgba(79,70,229,0.18)}
+    .danger{background:transparent; border:1px solid rgba(255,80,80,0.12); color:#ffb4b4}
+    .small{padding:8px 10px; font-size:14px}
+
+    .row{display:flex; gap:10px; align-items:center; justify-content:center; margin-top:14px}
+    input[type=number]{width:78px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit}
+
+    footer{margin-top:16px;color:var(--muted); font-size:13px; text-align:center}
+    a.link{color:var(--accent); text-decoration:none}
+
+    @media (max-width:420px){ .value{font-size:46px; min-width:120px} .card{padding:18px}}
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <header>
+      <div class="logo">C</div>
+      <div>
+        <h1>Simple Counter</h1>
+        <p class="lead">A tiny single-page counter. Persisted to your browser and keyboard-friendly.</p>
+      </div>
+    </header>
+
+    <section aria-labelledby="counter-title">
+      <div class="counter" aria-live="polite" aria-atomic="true">
+        <button id="decr" class="small" title="Decrement (Press -)" aria-label="Decrement">−</button>
+        <div id="value" class="value">0</div>
+        <button id="incr" class="primary small" title="Increment (Press +)" aria-label="Increment">+</button>
+      </div>
+
+      <div class="controls">
+        <button id="double" class="small">+2</button>
+        <button id="half" class="small">/2</button>
+        <button id="reset" class="danger small">Reset</button>
+        <button id="export" class="small">Export</button>
+        <button id="importBtn" class="small">Import</button>
+      </div>
+
+      <div class="row">
+        <label for="step">Step</label>
+        <input id="step" type="number" inputmode="numeric" value="1" min="1" />
+
+        <label for="auto">Auto</label>
+        <input id="auto" type="checkbox" title="Auto increment every second" />
+      </div>
+
+    </section>
+
+    <footer>
+      <div id="notice"></div>
+      <div style="margin-top:8px">Tip: Use keyboard + and - to change the counter. <a class="link" href="#" id="clearStorage">Clear saved value</a></div>
+    </footer>
+  </main>
+
+  <script>
+    // Simple single-file counter app
+    const KEY = 'simpleCounterValue_v1';
+    const valueEl = document.getElementById('value');
+    const incr = document.getElementById('incr');
+    const decr = document.getElementById('decr');
+    const reset = document.getElementById('reset');
+    const doubleBtn = document.getElementById('double');
+    const halfBtn = document.getElementById('half');
+    const stepInput = document.getElementById('step');
+    const autoChk = document.getElementById('auto');
+    const notice = document.getElementById('notice');
+    const exportBtn = document.getElementById('export');
+    const importBtn = document.getElementById('importBtn');
+    const clearStorage = document.getElementById('clearStorage');
+
+    let state = {value: 0};
+    let autoInterval = null;
+
+    function readStorage(){
+      try{const raw = localStorage.getItem(KEY); if(raw) state = JSON.parse(raw);}catch(e){console.warn('read storage failed',e)}
+    }
+    function writeStorage(){
+      try{localStorage.setItem(KEY, JSON.stringify(state)); notice.textContent = '';}catch(e){notice.textContent = 'Could not save to localStorage.'}
+    }
+
+    function render(){
+      valueEl.textContent = String(state.value);
+    }
+
+    function change(delta){
+      const step = Number(stepInput.value) || 1;
+      state.value = Math.round((state.value + delta * step) * 100) / 100;
+      writeStorage(); render();
+    }
+
+    function setValue(v){ state.value = v; writeStorage(); render(); }
+
+    // init
+    readStorage(); render();
+
+    // events
+    incr.addEventListener('click', ()=> change(1));
+    decr.addEventListener('click', ()=> change(-1));
+    doubleBtn.addEventListener('click', ()=> setValue(state.value + (Number(stepInput.value)||1)));
+    halfBtn.addEventListener('click', ()=> setValue(Math.floor(state.value/2)));
+    reset.addEventListener('click', ()=> { if(confirm('Reset counter to 0?')) setValue(0); });
+
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === '+' || e.key === '=' ) { e.preventDefault(); change(1); }
+      if(e.key === '-' || e.key === '_') { e.preventDefault(); change(-1); }
+      if(e.key === '0' && (e.ctrlKey||e.metaKey)) { e.preventDefault(); setValue(0); }
+    });
+
+    // Auto increment
+    autoChk.addEventListener('change', ()=>{
+      if(autoChk.checked){ autoInterval = setInterval(()=> change(1), 1000); }
+      else { clearInterval(autoInterval); autoInterval = null; }
+    });
+
+    // Export/import JSON
+    exportBtn.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(state)],{type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'counter.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener('click', ()=>{
+      const input = document.createElement('input'); input.type='file'; input.accept='application/json';
+      input.onchange = ()=>{
+        const file = input.files[0]; if(!file) return;
+        const reader = new FileReader(); reader.onload = ()=>{
+          try{ const parsed = JSON.parse(reader.result); if(typeof parsed.value !== 'undefined'){ state = parsed; writeStorage(); render(); alert('Imported successfully'); } else alert('Invalid file'); }
+          catch(e){ alert('Import failed'); }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    });
+
+    clearStorage.addEventListener('click', (e)=>{ e.preventDefault(); if(confirm('Clear saved counter value?')){ localStorage.removeItem(KEY); state={value:0}; render(); notice.textContent='Saved value cleared.'; }});
+
+    // Friendly check for storage availability
+    try{ localStorage.setItem('__ok', '1'); localStorage.removeItem('__ok'); }
+    catch(e){ notice.textContent = 'localStorage unavailable — value won\'t persist between reloads.'; }
+  </script>
+</body>
+</html>
